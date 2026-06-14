@@ -52,6 +52,7 @@ import {
   updateQueuedPrompt
 } from '@/store/composer-queue'
 import { $statusItemsBySession } from '@/store/composer-status'
+import { $busyMode } from '@/store/busy-mode'
 import { notify } from '@/store/notifications'
 import { $gatewayState, $messages, setSessionPickerOpen } from '@/store/session'
 import { $threadScrolledUp } from '@/store/thread-scroll'
@@ -1602,7 +1603,21 @@ export function ChatBar({
         clearDraft()
         dispatchSubmit(text)
       } else if (payloadPresent) {
-        queueCurrentDraft()
+        const mode = $busyMode.get()
+        if (mode === 'steer' && canSteer) {
+          steerDraft()
+        } else if (mode === 'interrupt') {
+          triggerHaptic('cancel')
+          void Promise.resolve(onCancel()).then(() => {
+            const submittedAttachments = cloneAttachments(attachments)
+            triggerHaptic('submit')
+            clearDraft()
+            clearComposerAttachments()
+            dispatchSubmit(text, submittedAttachments)
+          })
+        } else {
+          queueCurrentDraft()
+        }
       } else {
         // Stop button (the only way to reach here while busy with an empty
         // composer — empty Enter is short-circuited in the keydown handler).

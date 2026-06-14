@@ -7,9 +7,22 @@ import { triggerHaptic } from '@/lib/haptics'
 import { AudioLines, Layers3, Loader2, Square, SteeringWheel } from '@/lib/icons'
 import { formatCombo } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
+import { useStore } from '@nanostores/react'
+import { $busyMode, cycleBusyMode } from '@/store/busy-mode'
 
 import type { ConversationStatus } from './hooks/use-voice-conversation'
 import type { ChatBarState, VoiceStatus } from './types'
+const BUSY_MODE_ICONS = {
+  queue: Layers3,
+  steer: SteeringWheel,
+  interrupt: Square,
+} as const
+
+const BUSY_MODE_TIPS = {
+  queue: 'Queue — runs after current response',
+  steer: 'Steer — nudges current run',
+  interrupt: 'Interrupt — stops current response',
+} as const
 
 export const ICON_BTN = 'size-(--composer-control-size) shrink-0 rounded-md'
 export const GHOST_ICON_BTN = cn(
@@ -73,6 +86,8 @@ export function ComposerControls({
     </span>
   )
 
+  const busyMode = useStore($busyMode)
+  const BusyIcon = BUSY_MODE_ICONS[busyMode]
   if (conversation.active) {
     return <ConversationPill {...conversation} disabled={disabled} />
   }
@@ -82,6 +97,21 @@ export function ComposerControls({
   return (
     <div className="ml-auto flex shrink-0 items-center gap-(--composer-control-gap)">
       <DictationButton disabled={disabled} onToggle={onDictate} state={state.voice} status={voiceStatus} />
+      {busy && (
+        <Tip label={`${BUSY_MODE_TIPS[busyMode]} — click to cycle`}>
+          <Button
+            aria-label={`Busy mode: ${busyMode}`}
+            className={cn(GHOST_ICON_BTN, 'p-0')}
+            disabled={disabled}
+            onClick={() => { triggerHaptic('selection'); cycleBusyMode() }}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <BusyIcon size={16} />
+          </Button>
+        </Tip>
+      )}
       {canSteer && (
         <Tip label={steerTip}>
           <Button
